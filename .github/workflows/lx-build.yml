@@ -13,6 +13,9 @@
 name: lx build (on-demand)
 
 on:
+  push:
+    branches:
+      - lx-1.14.7-lx.45-rcv
   workflow_dispatch:
     inputs:
       target:
@@ -34,13 +37,13 @@ on:
 jobs:
   # ---- Android AAR (libbox.aar + libbox-legacy.aar) -------------------------
   android-aar:
-    name: android-aar (${{ inputs.branch }})
-    if: ${{ inputs.target == 'android-aar' || inputs.target == 'all' }}
+    name: android-aar (${{ inputs.branch || github.ref_name }})
+    if: ${{ github.event_name == 'push' || inputs.target == 'android-aar' || inputs.target == 'all' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ inputs.branch }}
+          ref: ${{ inputs.branch || github.ref_name }}
           submodules: recursive
           fetch-depth: 0
       # SPEC 044: AAR must be built with Go >= 1.25 — a go1.24-built libbox
@@ -81,7 +84,7 @@ jobs:
           cp libbox-legacy.aar dist/
       - uses: actions/upload-artifact@v6
         with:
-          name: android-aar-${{ inputs.branch }}
+          name: android-aar-${{ inputs.branch || github.ref_name }}
           path: dist/*
           if-no-files-found: error
 
