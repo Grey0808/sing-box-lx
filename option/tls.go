@@ -260,4 +260,6 @@ type OutboundRealityOptions struct {
 	// X25519MLKEM768 stripped from key_share and supported_groups (only Xray
 	// servers older than v26.9.8 accept that). lx: SPEC 089.
 	KeyShare string `json:"key_share,omitempty" enum:"hybrid,classical"`
+	// lx: An optional per-outbound version advertised in the REALITY handshake.
+	ClientVersion string `json:"client_version,omitempty"`
 }

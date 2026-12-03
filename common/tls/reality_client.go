@@ -44,11 +44,12 @@ import (
 var _ ConfigCompat = (*RealityClientConfig)(nil)
 
 type RealityClientConfig struct {
-	ctx       context.Context
-	uClient   *UTLSClientConfig
-	publicKey []byte
-	shortID   [8]byte
-	keyShare  string // lx: SPEC 089 — C.RealityKeyShare*
+	ctx           context.Context
+	uClient       *UTLSClientConfig
+	publicKey     []byte
+	shortID       [8]byte
+	keyShare      string  // lx: SPEC 089 — C.RealityKeyShare*
+	clientVersion [3]byte // lx: per-outbound REALITY client version
 }
 
 func NewRealityClient(ctx context.Context, logger logger.ContextLogger, serverAddress string, options option.OutboundTLSOptions) (Config, error) {
@@ -92,7 +93,18 @@ func newRealityClient(ctx context.Context, logger logger.ContextLogger, serverAd
 		return nil, E.New("unknown reality key_share: ", options.Reality.KeyShare, " (expected \"hybrid\" or \"classical\")")
 	}
 
-	var config Config = &RealityClientConfig{ctx, uClient.(*UTLSClientConfig), publicKey, shortID, options.Reality.KeyShare}
+	// lx: Keep the SPEC 053 default for every outbound without an override.
+	clientVersion := [3]byte{26, 3, 27}
+	if options.Reality.ClientVersion != "" {
+		clientVersion, err = parseRealityClientVersion(options.Reality.ClientVersion)
+		if err != nil {
+			return nil, err
+		}
+	}
+	var config Config = &RealityClientConfig{
+		ctx: ctx, uClient: uClient.(*UTLSClientConfig), publicKey: publicKey, shortID: shortID,
+		keyShare: options.Reality.KeyShare, clientVersion: clientVersion,
+	}
 	if options.KernelRx || options.KernelTx {
 		if !C.IsLinux {
 			return nil, E.New("kTLS is only supported on Linux")
@@ -244,10 +256,8 @@ func (e *RealityClientConfig) prepareClientHello(conn net.Conn) (*utls.UConn, *r
 	// lx: SPEC 053 — Xray v26.7.11 (XTLS/Xray-core@af7eb68) включил
 	// minClientVer=26.3.27 по умолчанию. Апстримный `1, 8, 2` ниже порога:
 	// сервер не отдаёт ошибку, а молча проксирует на камуфляжный dest.
-	// Объявляем минимум — сравнение там `>=`, выше не нужно.
-	hello.SessionId[0] = 26
-	hello.SessionId[1] = 3
-	hello.SessionId[2] = 27
+	// Each outbound keeps that default unless its configuration specifies a version.
+	copy(hello.SessionId[:3], e.clientVersion[:])
 	binary.BigEndian.PutUint32(hello.SessionId[4:], uint32(nowTime.Unix()))
 	copy(hello.SessionId[8:], e.shortID[:])
 	if debug.Enabled {
@@ -346,11 +356,12 @@ func realityClientFallback(ctx context.Context, timeout time.Duration, uConn net
 
 func (e *RealityClientConfig) Clone() Config {
 	return &RealityClientConfig{
-		e.ctx,
-		e.uClient.Clone().(*UTLSClientConfig),
-		e.publicKey,
-		e.shortID,
-		e.keyShare,
+		ctx:           e.ctx,
+		uClient:       e.uClient.Clone().(*UTLSClientConfig),
+		publicKey:     e.publicKey,
+		shortID:       e.shortID,
+		keyShare:      e.keyShare,
+		clientVersion: e.clientVersion,
 	}
 }
 

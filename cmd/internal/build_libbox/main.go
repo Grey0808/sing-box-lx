@@ -132,6 +132,10 @@ func init() {
 	// without root. Pure Go, no dependency, inert unless a config declares it.
 	sharedTags = append(sharedTags, "with_lx_impair")
 	// lx:end impair
+	// lx:begin reality_client_version
+	// Per-outbound REALITY client_version override (option/tls.go, common/tls/reality_client_version_lx.go).
+	sharedTags = append(sharedTags, "with_lx_reality_client_version")
+	// lx:end reality_client_version
 	darwinTags = append(darwinTags, "with_dhcp", "grpcnotrace")
 	// memcTags = append(memcTags, "with_tailscale")
 	// lx:begin tailscale
